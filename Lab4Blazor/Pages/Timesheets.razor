@@ -1,0 +1,157 @@
+@page "/Timesheets"
+
+@inject Query Query
+
+<PageTitle>Табель рабочего времени</PageTitle>
+
+<h1>Табель рабочего времени водителей</h1>
+
+<EditForm Model="filter">
+    <div class="row g-2 align-items-end mb-3">
+        <div class="col-auto">
+            <label class="form-label">С</label>
+            <InputDate TValue="DateOnly" @bind-Value="filter.From" class="form-control" />
+        </div>
+        <div class="col-auto">
+            <label class="form-label">По</label>
+            <InputDate TValue="DateOnly" @bind-Value="filter.To" class="form-control" />
+        </div>
+        <div class="col-auto">
+            <label class="form-label">Водитель</label>
+            <InputSelect TValue="long" @bind-Value="filter.DriverId" class="form-select">
+                <option value="0">Все водители</option>
+                @foreach (var driver in drivers)
+                {
+                    <option value="@driver.Id">@driver.FullName</option>
+                }
+            </InputSelect>
+        </div>
+        <div class="col-auto">
+            <button type="button" class="btn btn-primary" @onclick="LoadAsync">Показать</button>
+        </div>
+    </div>
+</EditForm>
+
+@if (error != null)
+{
+    <div class="alert alert-danger">@error</div>
+}
+
+@if (loading)
+{
+    <p><em>Загрузка...</em></p>
+}
+else if (timesheets.Count == 0)
+{
+    <p>За выбранный период данных нет.</p>
+}
+else
+{
+    @foreach (var sheet in timesheets)
+    {
+        <div class="card mb-3">
+            <div class="card-header">
+                <strong>@sheet.FullName</strong>
+                <span class="text-muted"> — период @sheet.From.ToString("dd.MM.yyyy") — @sheet.To.ToString("dd.MM.yyyy")</span>
+            </div>
+            <div class="card-body">
+                <p>
+                    Отработано дней: <strong>@sheet.DaysWorked</strong> |
+                    часов: <strong>@sheet.HoursWorked.ToString("0.##")</strong> |
+                    рейсов: <strong>@sheet.TripsCount</strong> |
+                    пробег: <strong>@sheet.TotalMileageKm.ToString("0.#") км</strong>
+                </p>
+                @if (sheet.Days.Count > 0)
+                {
+                    <table class="table table-sm table-bordered mb-0">
+                        <thead>
+                            <tr>
+                                <th>Дата</th>
+                                <th>Часов</th>
+                                <th>Рейсов</th>
+                                <th>Пробег, км</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var day in sheet.Days)
+                            {
+                                <tr>
+                                    <td>@day.Date.ToString("dd.MM.yyyy")</td>
+                                    <td>@day.Hours.ToString("0.##")</td>
+                                    <td>@day.TripsCount</td>
+                                    <td>@day.MileageKm.ToString("0.#")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+                else
+                {
+                    <p class="mb-0 text-muted">Нет отработанных дней за период.</p>
+                }
+            </div>
+        </div>
+    }
+}
+
+@code {
+    [Parameter, SupplyParameterFromQuery(Name = "driverId")]
+    public long? DriverId { get; set; }
+
+    private readonly TimesheetFilter filter = new()
+    {
+        From = DateOnly.FromDateTime(DateTime.Today.AddDays(-30)),
+        To = DateOnly.FromDateTime(DateTime.Today)
+    };
+
+    private List<DriverPersonalInfo> drivers = new();
+    private List<DriverTimesheet> timesheets = new();
+    private bool loading = true;
+    private string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (DriverId is > 0)
+        {
+            filter.DriverId = DriverId.Value;
+        }
+
+        try
+        {
+            drivers = await Query.GetAllDriversWithPersonalDataAsync();
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        loading = true;
+        error = null;
+        try
+        {
+            long? driverId = filter.DriverId > 0 ? filter.DriverId : null;
+            timesheets = await Query.GetDriverTimesheetsAsync(filter.From, filter.To, driverId);
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+            timesheets = new();
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private sealed class TimesheetFilter
+    {
+        public DateOnly From { get; set; }
+        public DateOnly To { get; set; }
+        public long DriverId { get; set; }
+    }
+}

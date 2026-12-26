@@ -1,0 +1,86 @@
+@page "/CreateVehicle"
+
+@inject Mutation Mutation
+@inject NavigationManager NavigationManager
+
+<PageTitle>Новый автомобиль</PageTitle>
+
+<h1>Создание автомобиля</h1>
+
+@if (error != null)
+{
+    <div class="alert alert-danger">@error</div>
+}
+
+<EditForm Model="model" OnValidSubmit="CreateAsync">
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+    <div class="row g-3">
+        <div class="col-md-4">
+            <label class="form-label">Госномер</label>
+            <InputText @bind-Value="model.RegistrationNumber" class="form-control" />
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Марка</label>
+            <InputText @bind-Value="model.Make" class="form-control" />
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Модель</label>
+            <InputText @bind-Value="model.Model" class="form-control" />
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Тип топлива</label>
+            <InputSelect TValue="string" @bind-Value="model.FuelType" class="form-select">
+                <option value="">— выберите —</option>
+                <option value="Бензин">Бензин</option>
+                <option value="Дизель">Дизель</option>
+                <option value="Газ">Газ</option>
+                <option value="Электро">Электро</option>
+            </InputSelect>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Год выпуска</label>
+            <InputNumber TValue="short?" @bind-Value="model.ManufactureYear" class="form-control" />
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">VIN</label>
+            <InputText @bind-Value="model.Vin" class="form-control" />
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Тип автомобиля</label>
+            <InputText @bind-Value="model.VehicleType" class="form-control" placeholder="Фургон, Грузовой, ..." />
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Норма расхода, л/100 км</label>
+            <InputNumber TValue="decimal?" @bind-Value="model.FuelRateLPer100km" class="form-control" />
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Объём бака, л</label>
+            <InputNumber TValue="decimal?" @bind-Value="model.TankCapacityL" class="form-control" />
+        </div>
+    </div>
+
+    <div class="mt-3">
+        <button type="submit" class="btn btn-success">Создать</button>
+        <a class="btn btn-secondary" href="Vehicles">Назад</a>
+    </div>
+</EditForm>
+
+@code {
+    private readonly CreateVehicleInput model = new();
+    private string? error;
+
+    private async Task CreateAsync()
+    {
+        error = null;
+        try
+        {
+            await Mutation.CreateVehicleAsync(model);
+            NavigationManager.NavigateTo("Vehicles");
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+        }
+    }
+}

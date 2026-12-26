@@ -1,0 +1,60 @@
+@page "/CreateClient"
+
+@inject Mutation Mutation
+@inject NavigationManager NavigationManager
+
+<PageTitle>Новый клиент</PageTitle>
+
+<h1>Создание клиента</h1>
+
+@if (error != null)
+{
+    <div class="alert alert-danger">@error</div>
+}
+
+<EditForm Model="model" OnValidSubmit="CreateAsync">
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+    <div class="row g-3">
+        <div class="col-md-4">
+            <label class="form-label">Наименование / ФИО</label>
+            <InputText @bind-Value="model.FullName" class="form-control" />
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Телефон</label>
+            <InputText @bind-Value="model.Phone" class="form-control" />
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">E-mail</label>
+            <InputText @bind-Value="model.Email" class="form-control" />
+        </div>
+        <div class="col-md-12">
+            <label class="form-label">Адрес</label>
+            <InputText @bind-Value="model.Address" class="form-control" />
+        </div>
+    </div>
+
+    <div class="mt-3">
+        <button type="submit" class="btn btn-success">Создать</button>
+        <a class="btn btn-secondary" href="Clients">Назад</a>
+    </div>
+</EditForm>
+
+@code {
+    private readonly CreateClientInput model = new();
+    private string? error;
+
+    private async Task CreateAsync()
+    {
+        error = null;
+        try
+        {
+            await Mutation.CreateClientAsync(model);
+            NavigationManager.NavigateTo("Clients");
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+        }
+    }
+}

@@ -1,0 +1,137 @@
+@page "/DriverCard/{Id:long}"
+
+@inject Query Query
+
+<PageTitle>Карточка водителя</PageTitle>
+
+<h1>Карточка водителя</h1>
+
+<EditForm Model="filter">
+    <div class="row g-2 align-items-end mb-3">
+        <div class="col-auto">
+            <label class="form-label">Период с</label>
+            <InputDate TValue="DateOnly?" @bind-Value="filter.From" class="form-control" />
+        </div>
+        <div class="col-auto">
+            <label class="form-label">по</label>
+            <InputDate TValue="DateOnly?" @bind-Value="filter.To" class="form-control" />
+        </div>
+        <div class="col-auto">
+            <button type="button" class="btn btn-primary" @onclick="LoadAsync">Показать</button>
+        </div>
+        <div class="col-auto">
+            <a class="btn btn-secondary" href="Drivers">К списку водителей</a>
+        </div>
+    </div>
+</EditForm>
+
+@if (error != null)
+{
+    <div class="alert alert-danger">@error</div>
+}
+
+@if (loading)
+{
+    <p><em>Загрузка...</em></p>
+}
+else if (card == null)
+{
+    <p>Водитель с id = @Id не найден.</p>
+}
+else
+{
+    <div class="card mb-3">
+        <div class="card-header">Персональные данные</div>
+        <div class="card-body">
+            <dl class="row mb-0">
+                <dt class="col-sm-3">ФИО</dt>
+                <dd class="col-sm-9">@card.Driver.FullName</dd>
+                <dt class="col-sm-3">Дата рождения</dt>
+                <dd class="col-sm-9">@FormatDate(card.Driver.DateOfBirth)</dd>
+                <dt class="col-sm-3">Телефон</dt>
+                <dd class="col-sm-9">@card.Driver.Phone</dd>
+                <dt class="col-sm-3">E-mail</dt>
+                <dd class="col-sm-9">@card.Driver.Email</dd>
+                <dt class="col-sm-3">Удостоверение</dt>
+                <dd class="col-sm-9">@card.Driver.LicenseNumber (категория @card.Driver.LicenseCategory), действительно до @FormatDate(card.Driver.LicenseValidUntil)</dd>
+                <dt class="col-sm-3">Принят на работу</dt>
+                <dd class="col-sm-9">@FormatDate(card.Driver.HiredOn)</dd>
+                <dt class="col-sm-3">Статус</dt>
+                <dd class="col-sm-9">@(card.Driver.IsActive ? "работает" : "неактивен")</dd>
+            </dl>
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-header">Показатели за период</div>
+        <div class="card-body">
+            <dl class="row mb-0">
+                <dt class="col-sm-3">Период</dt>
+                <dd class="col-sm-9">@FormatDate(card.From) — @FormatDate(card.To)</dd>
+                <dt class="col-sm-3">Количество рейсов</dt>
+                <dd class="col-sm-9">@card.TripsCount</dd>
+                <dt class="col-sm-3">Отработано дней</dt>
+                <dd class="col-sm-9">@card.WorkedDays</dd>
+                <dt class="col-sm-3">Отработано часов</dt>
+                <dd class="col-sm-9">@card.WorkedHours.ToString("0.##")</dd>
+                <dt class="col-sm-3">Общий пробег, км</dt>
+                <dd class="col-sm-9">@card.TotalMileageKm.ToString("0.#")</dd>
+                <dt class="col-sm-3">Израсходовано топлива, л</dt>
+                <dd class="col-sm-9">@card.TotalFuelConsumedL.ToString("0.##")</dd>
+                <dt class="col-sm-3">Первый рейс</dt>
+                <dd class="col-sm-9">@FormatDate(card.FirstTripDate)</dd>
+                <dt class="col-sm-3">Последний рейс</dt>
+                <dd class="col-sm-9">@FormatDate(card.LastTripDate)</dd>
+            </dl>
+        </div>
+    </div>
+
+    <a class="btn btn-outline-secondary" href="Timesheets?driverId=@Id">Открыть табель водителя</a>
+}
+
+@code {
+    [Parameter]
+    public long Id { get; set; }
+
+    private readonly DateFilter filter = new()
+    {
+        From = DateOnly.FromDateTime(DateTime.Today.AddMonths(-1)),
+        To = DateOnly.FromDateTime(DateTime.Today)
+    };
+
+    private Lab4Blazor.DataAccess.Model.DriverCard? card;
+    private bool loading = true;
+    private string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        loading = true;
+        error = null;
+        try
+        {
+            card = await Query.GetDriverCardAsync(Id, filter.From, filter.To);
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+            card = null;
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private static string FormatDate(DateOnly? date) => date?.ToString("dd.MM.yyyy") ?? "—";
+
+    private sealed class DateFilter
+    {
+        public DateOnly? From { get; set; }
+        public DateOnly? To { get; set; }
+    }
+}

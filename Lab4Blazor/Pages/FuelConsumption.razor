@@ -1,0 +1,130 @@
+@page "/FuelConsumption"
+
+@inject Query Query
+
+<PageTitle>Расход горючего</PageTitle>
+
+<h1>Расход горючего по автомобилям за период</h1>
+
+<EditForm Model="filter">
+    <div class="row g-2 align-items-end mb-3">
+        <div class="col-auto">
+            <label class="form-label">С</label>
+            <InputDate TValue="DateOnly" @bind-Value="filter.From" class="form-control" />
+        </div>
+        <div class="col-auto">
+            <label class="form-label">По</label>
+            <InputDate TValue="DateOnly" @bind-Value="filter.To" class="form-control" />
+        </div>
+        <div class="col-auto">
+            <button type="button" class="btn btn-primary" @onclick="LoadAsync">Рассчитать</button>
+        </div>
+    </div>
+</EditForm>
+
+@if (error != null)
+{
+    <div class="alert alert-danger">@error</div>
+}
+
+@if (loading)
+{
+    <p><em>Загрузка...</em></p>
+}
+else if (reports.Count == 0)
+{
+    <p>За выбранный период данных о расходе горючего нет.</p>
+}
+else
+{
+    <table class="table table-bordered table-striped align-middle">
+        <thead>
+            <tr>
+                <th>Id</th>
+                <th>Госномер</th>
+                <th>Автомобиль</th>
+                <th>Топливо</th>
+                <th>Норма, л/100 км</th>
+                <th>Рейсов</th>
+                <th>Пробег, км</th>
+                <th>Израсходовано, л</th>
+                <th>Средний расход, л/100 км</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var report in reports)
+            {
+                <tr>
+                    <td>@report.VehicleId</td>
+                    <td>@report.RegistrationNumber</td>
+                    <td>@report.Make @report.Model</td>
+                    <td>@report.FuelType</td>
+                    <td>@FormatDecimal(report.FuelRateLPer100km)</td>
+                    <td>@report.TripsCount</td>
+                    <td>@report.TotalMileageKm.ToString("0.#")</td>
+                    <td>@report.TotalFuelConsumedL.ToString("0.##")</td>
+                    <td>@FormatDecimal(report.AvgConsumptionLPer100Km)</td>
+                </tr>
+            }
+        </tbody>
+        <tfoot>
+            <tr class="table-secondary fw-bold">
+                <td colspan="5">Итого</td>
+                <td>@reports.Sum(r => r.TripsCount)</td>
+                <td>@reports.Sum(r => r.TotalMileageKm).ToString("0.#")</td>
+                <td>@reports.Sum(r => r.TotalFuelConsumedL).ToString("0.##")</td>
+                <td>
+                    @{
+                        var totalMileage = reports.Sum(r => r.TotalMileageKm);
+                        var totalFuel = reports.Sum(r => r.TotalFuelConsumedL);
+                    }
+                    @(totalMileage > 0 ? (totalFuel * 100m / totalMileage).ToString("0.##") : "—")
+                </td>
+            </tr>
+        </tfoot>
+    </table>
+}
+
+@code {
+    private readonly PeriodFilter filter = new()
+    {
+        From = DateOnly.FromDateTime(DateTime.Today.AddDays(-30)),
+        To = DateOnly.FromDateTime(DateTime.Today)
+    };
+
+    private List<VehicleFuelReport> reports = new();
+    private bool loading = true;
+    private string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        loading = true;
+        error = null;
+        try
+        {
+            reports = await Query.GetFuelConsumptionByPeriodAsync(filter.From, filter.To);
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+            reports = new();
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private static string FormatDecimal(decimal? value) => value?.ToString("0.##") ?? "—";
+
+    private sealed class PeriodFilter
+    {
+        public DateOnly From { get; set; }
+        public DateOnly To { get; set; }
+    }
+}

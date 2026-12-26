@@ -1,0 +1,258 @@
+@page "/TripSheets"
+
+@inject Query Query
+@inject Mutation Mutation
+
+<PageTitle>Путевые листы</PageTitle>
+
+<h1>Путевые листы</h1>
+
+<div class="d-flex flex-wrap gap-2 align-items-end mb-3">
+    <EditForm Model="filter">
+        <div class="d-flex flex-wrap gap-2 align-items-end">
+            <div>
+                <label class="form-label">Дата</label>
+                <InputDate TValue="DateOnly" @bind-Value="filter.Date" class="form-control" />
+            </div>
+            <button type="button" class="btn btn-primary" @onclick="LoadByDateAsync">Показать на дату</button>
+            <button type="button" class="btn btn-outline-secondary" @onclick="LoadAllAsync">Все путевые листы</button>
+        </div>
+    </EditForm>
+    <a class="btn btn-success" href="CreateTripSheet">Сформировать путевой лист</a>
+</div>
+
+@if (error != null)
+{
+    <div class="alert alert-danger">@error</div>
+}
+
+@if (closingSheet != null)
+{
+    <div class="card border-primary mb-3">
+        <div class="card-header">Закрытие путевого листа @closingSheet.SheetNumber</div>
+        <div class="card-body">
+            <p class="mb-2">
+                Автомобиль: @closingSheet.VehicleRegistrationNumber (@closingSheet.VehicleMake @closingSheet.VehicleModel),
+                водитель: @closingSheet.DriverFullName,
+                начальный одометр: @closingSheet.OdometerStartKm.ToString("0.#") км
+            </p>
+            <EditForm Model="closeModel" OnValidSubmit="ConfirmCloseAsync">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+                <div class="row g-2 align-items-end">
+                    <div class="col-auto">
+                        <label class="form-label">Конечный одометр, км</label>
+                        <InputNumber TValue="decimal" @bind-Value="closeModel.OdometerEndKm" class="form-control" />
+                    </div>
+                    <div class="col-auto">
+                        <label class="form-label">Израсходовано топлива, л</label>
+                        <InputNumber TValue="decimal?" @bind-Value="closeModel.FuelConsumedL" class="form-control" />
+                    </div>
+                    <div class="col-auto">
+                        <label class="form-label">Время возврата</label>
+                        <input type="datetime-local" class="form-control" @bind="returnAt" />
+                    </div>
+                    <div class="col-auto">
+                        <button type="submit" class="btn btn-primary">Закрыть путевой лист</button>
+                        <button type="button" class="btn btn-secondary" @onclick="CancelClose">Отмена</button>
+                    </div>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@if (loading)
+{
+    <p><em>Загрузка...</em></p>
+}
+else if (sheets.Count == 0)
+{
+    <p>Путевых листов не найдено.</p>
+}
+else
+{
+    <p class="text-muted">Найдено путевых листов: @sheets.Count</p>
+    <div class="table-responsive">
+        <table class="table table-bordered table-striped table-sm align-middle">
+            <thead>
+                <tr>
+                    <th>Номер</th>
+                    <th>Дата</th>
+                    <th>Автомобиль</th>
+                    <th>Водитель</th>
+                    <th>Клиент</th>
+                    <th>Выезд</th>
+                    <th>Возврат</th>
+                    <th>Одометр нач./кон., км</th>
+                    <th>Пробег, км</th>
+                    <th>Топливо, л</th>
+                    <th>Маршрут</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var sheet in sheets)
+                {
+                    <tr>
+                        <td>@sheet.SheetNumber</td>
+                        <td>@sheet.ServiceDate.ToString("dd.MM.yyyy")</td>
+                        <td>@sheet.VehicleRegistrationNumber<br /><small class="text-muted">@sheet.VehicleMake @sheet.VehicleModel</small></td>
+                        <td>@sheet.DriverFullName</td>
+                        <td>@(sheet.ClientName ?? "—")</td>
+                        <td>@sheet.DepartureAt.ToString("dd.MM.yyyy HH:mm")</td>
+                        <td>@(sheet.ReturnAt.HasValue ? sheet.ReturnAt.Value.ToString("dd.MM.yyyy HH:mm") : "—")</td>
+                        <td>@sheet.OdometerStartKm.ToString("0.#") / @(sheet.OdometerEndKm.HasValue ? sheet.OdometerEndKm.Value.ToString("0.#") : "—")</td>
+                        <td>@(sheet.MileageKm.HasValue ? sheet.MileageKm.Value.ToString("0.#") : "—")</td>
+                        <td>@(sheet.FuelConsumedL.HasValue ? sheet.FuelConsumedL.Value.ToString("0.##") : "—")</td>
+                        <td>
+                            @(sheet.RouteDescription ?? "—")
+                            @if (!string.IsNullOrWhiteSpace(sheet.Notes))
+                            {
+                                <br /><small class="text-muted">@sheet.Notes</small>
+                            }
+                        </td>
+                        <td class="text-nowrap">
+                            @if (!sheet.ReturnAt.HasValue)
+                            {
+                                <button class="btn btn-sm btn-outline-primary" @onclick="() => StartClose(sheet)">Закрыть</button>
+                            }
+                            else
+                            {
+                                <span class="badge bg-success">закрыт</span>
+                            }
+                            <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteSheet(sheet.Id)">Удалить</button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    [Parameter, SupplyParameterFromQuery(Name = "date")]
+    public string? DateQuery { get; set; }
+
+    private readonly DateFilter filter = new()
+    {
+        Date = DateOnly.FromDateTime(DateTime.Today)
+    };
+
+    private List<TripSheetInfo> sheets = new();
+    private bool loading = true;
+    private string? error;
+
+    private TripSheetInfo? closingSheet;
+    private CloseTripSheetInput closeModel = new();
+    private DateTime? returnAt;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!string.IsNullOrWhiteSpace(DateQuery) && DateOnly.TryParse(DateQuery, out var parsed))
+        {
+            filter.Date = parsed;
+        }
+
+        await LoadByDateAsync();
+    }
+
+    private async Task LoadByDateAsync()
+    {
+        await RunAsync(() => Query.GetTripSheetsByDateAsync(filter.Date));
+    }
+
+    private async Task LoadAllAsync()
+    {
+        await RunAsync(() => Query.GetAllTripSheetsAsync());
+    }
+
+    private async Task RunAsync(Func<Task<List<TripSheetInfo>>> load)
+    {
+        loading = true;
+        error = null;
+        try
+        {
+            sheets = await load();
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+            sheets = new();
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private void StartClose(TripSheetInfo sheet)
+    {
+        closingSheet = sheet;
+        closeModel = new CloseTripSheetInput
+        {
+            TripSheetId = sheet.Id,
+            OdometerEndKm = sheet.OdometerStartKm
+        };
+        returnAt = null;
+    }
+
+    private void CancelClose()
+    {
+        closingSheet = null;
+    }
+
+    private async Task ConfirmCloseAsync()
+    {
+        if (closingSheet == null)
+        {
+            return;
+        }
+
+        error = null;
+        try
+        {
+            closeModel.ReturnAt = returnAt;
+            var closed = await Mutation.CloseTripSheetAsync(closeModel);
+            if (closed == null)
+            {
+                error = "Путевой лист не найден.";
+                return;
+            }
+            closingSheet = null;
+            await LoadByDateAsync();
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+        }
+    }
+
+    private async Task DeleteSheet(long id)
+    {
+        error = null;
+        try
+        {
+            var deleted = await Mutation.DeleteTripSheetAsync(id);
+            if (!deleted)
+            {
+                error = "Путевой лист не найден.";
+                return;
+            }
+            if (closingSheet?.Id == id)
+            {
+                closingSheet = null;
+            }
+            await LoadByDateAsync();
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+        }
+    }
+
+    private sealed class DateFilter
+    {
+        public DateOnly Date { get; set; }
+    }
+}

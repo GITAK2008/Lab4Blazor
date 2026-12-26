@@ -1,0 +1,132 @@
+@page "/Vehicles"
+
+@inject Query Query
+@inject Mutation Mutation
+
+<PageTitle>Автомобили</PageTitle>
+
+<h1>Список автомобилей</h1>
+
+<div class="mb-3">
+    <a class="btn btn-primary" href="CreateVehicle">Добавить автомобиль</a>
+</div>
+
+@if (error != null)
+{
+    <div class="alert alert-danger">@error</div>
+}
+
+@if (loading)
+{
+    <p><em>Загрузка...</em></p>
+}
+else if (vehicles.Count == 0)
+{
+    <p>Список автомобилей пуст.</p>
+}
+else
+{
+    <table class="table table-hover table-bordered table-striped align-middle">
+        <thead>
+            <tr>
+                <th>Id</th>
+                <th>Госномер</th>
+                <th>Марка и модель</th>
+                <th>Год</th>
+                <th>Тип</th>
+                <th>Топливо</th>
+                <th>Норма, л/100 км</th>
+                <th>Бак, л</th>
+                <th>Статус</th>
+                <th>Рейсов</th>
+                <th>Даты задействования</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var vehicle in vehicles)
+            {
+                <tr>
+                    <td>@vehicle.Id</td>
+                    <td>@vehicle.RegistrationNumber</td>
+                    <td>@vehicle.Make @vehicle.Model</td>
+                    <td>@vehicle.ManufactureYear</td>
+                    <td>@vehicle.VehicleType</td>
+                    <td>@vehicle.FuelType</td>
+                    <td>@FormatDecimal(vehicle.FuelRateLPer100km)</td>
+                    <td>@FormatDecimal(vehicle.TankCapacityL)</td>
+                    <td>@(vehicle.IsActive ? "активен" : "неактивен")</td>
+                    <td>@vehicle.TripsCount</td>
+                    <td>
+                        @if (vehicle.UsageDates.Count > 0)
+                        {
+                            <details>
+                                <summary>@vehicle.UsageDates.Count дн.</summary>
+                                @string.Join(", ", vehicle.UsageDates.Select(d => d.ToString("dd.MM.yyyy")))
+                            </details>
+                        }
+                        else
+                        {
+                            <span class="text-muted">нет</span>
+                        }
+                    </td>
+                    <td class="text-nowrap">
+                        <a class="btn btn-sm btn-outline-primary" href="VehicleReport/@vehicle.Id">Справка</a>
+                        <a class="btn btn-sm btn-outline-secondary" href="VehicleMileage?vehicleId=@vehicle.Id">Пробег</a>
+                        <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteVehicle(vehicle.Id)">Удалить</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<VehicleUsageInfo> vehicles = new();
+    private bool loading = true;
+    private string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        loading = true;
+        error = null;
+        try
+        {
+            vehicles = await Query.GetAllVehiclesWithUsageDatesAsync();
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private async Task DeleteVehicle(long id)
+    {
+        error = null;
+        try
+        {
+            var deleted = await Mutation.DeleteVehicleAsync(id);
+            if (!deleted)
+            {
+                error = "Автомобиль не найден.";
+                return;
+            }
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+        }
+    }
+
+    private static string FormatDecimal(decimal? value) => value?.ToString("0.##") ?? "—";
+}

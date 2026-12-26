@@ -1,0 +1,142 @@
+@page "/VehicleMileage"
+
+@inject Query Query
+
+<PageTitle>Пробег автомобиля</PageTitle>
+
+<h1>Пробег автомобиля за период</h1>
+
+<EditForm Model="filter">
+    <div class="row g-2 align-items-end mb-3">
+        <div class="col-auto">
+            <label class="form-label">Автомобиль</label>
+            <InputSelect TValue="long" @bind-Value="filter.VehicleId" class="form-select">
+                <option value="0">— выберите автомобиль —</option>
+                @foreach (var vehicle in vehicles)
+                {
+                    <option value="@vehicle.Id">@vehicle.RegistrationNumber — @vehicle.Make @vehicle.Model</option>
+                }
+            </InputSelect>
+        </div>
+        <div class="col-auto">
+            <label class="form-label">С</label>
+            <InputDate TValue="DateOnly" @bind-Value="filter.From" class="form-control" />
+        </div>
+        <div class="col-auto">
+            <label class="form-label">По</label>
+            <InputDate TValue="DateOnly" @bind-Value="filter.To" class="form-control" />
+        </div>
+        <div class="col-auto">
+            <button type="button" class="btn btn-primary" @onclick="CalculateAsync">Рассчитать</button>
+        </div>
+    </div>
+</EditForm>
+
+@if (error != null)
+{
+    <div class="alert alert-danger">@error</div>
+}
+
+@if (loading)
+{
+    <p><em>Загрузка...</em></p>
+}
+else if (report != null)
+{
+    <div class="card">
+        <div class="card-header">@report.Make @report.Model — @report.RegistrationNumber</div>
+        <div class="card-body">
+            <dl class="row mb-0">
+                <dt class="col-sm-3">Период</dt>
+                <dd class="col-sm-9">@report.From.ToString("dd.MM.yyyy") — @report.To.ToString("dd.MM.yyyy")</dd>
+                <dt class="col-sm-3">Рейсов</dt>
+                <dd class="col-sm-9">@report.TripsCount</dd>
+                <dt class="col-sm-3">Пробег, км</dt>
+                <dd class="col-sm-9">@report.TotalMileageKm.ToString("0.#")</dd>
+                <dt class="col-sm-3">Израсходовано топлива, л</dt>
+                <dd class="col-sm-9">@report.TotalFuelConsumedL.ToString("0.##")</dd>
+            </dl>
+        </div>
+    </div>
+}
+else if (hasCalculated && filter.VehicleId > 0)
+{
+    <p>За выбранный период по автомобилю нет данных.</p>
+}
+
+@code {
+    [Parameter, SupplyParameterFromQuery(Name = "vehicleId")]
+    public long? VehicleId { get; set; }
+
+    private readonly MileageFilter filter = new()
+    {
+        From = DateOnly.FromDateTime(DateTime.Today.AddDays(-30)),
+        To = DateOnly.FromDateTime(DateTime.Today)
+    };
+
+    private List<VehicleUsageInfo> vehicles = new();
+    private VehicleMileageReport? report;
+    private bool loading = true;
+    private bool hasCalculated;
+    private string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (VehicleId is > 0)
+        {
+            filter.VehicleId = VehicleId.Value;
+        }
+
+        try
+        {
+            vehicles = await Query.GetAllVehiclesWithUsageDatesAsync();
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+        }
+
+        if (filter.VehicleId > 0)
+        {
+            await CalculateAsync();
+        }
+        else
+        {
+            loading = false;
+        }
+    }
+
+    private async Task CalculateAsync()
+    {
+        if (filter.VehicleId <= 0)
+        {
+            error = "Выберите автомобиль.";
+            report = null;
+            return;
+        }
+
+        loading = true;
+        error = null;
+        report = null;
+        try
+        {
+            report = await Query.GetVehicleMileageAsync(filter.VehicleId, filter.From, filter.To);
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+        }
+        finally
+        {
+            hasCalculated = true;
+            loading = false;
+        }
+    }
+
+    private sealed class MileageFilter
+    {
+        public long VehicleId { get; set; }
+        public DateOnly From { get; set; }
+        public DateOnly To { get; set; }
+    }
+}

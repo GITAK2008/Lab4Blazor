@@ -1,0 +1,101 @@
+@page "/VehicleReport/{Id:long}"
+
+@inject Query Query
+
+<PageTitle>Справка по автомобилю</PageTitle>
+
+<h1>Справка по автомобилю</h1>
+
+@if (error != null)
+{
+    <div class="alert alert-danger">@error</div>
+}
+
+@if (loading)
+{
+    <p><em>Загрузка...</em></p>
+}
+else if (report == null)
+{
+    <p>Автомобиль с id = @Id не найден.</p>
+}
+else
+{
+    <div class="card mb-3">
+        <div class="card-header">@report.Make @report.Model — @report.RegistrationNumber</div>
+        <div class="card-body">
+            <dl class="row mb-0">
+                <dt class="col-sm-3">Id</dt>
+                <dd class="col-sm-9">@report.Id</dd>
+                <dt class="col-sm-3">Год выпуска</dt>
+                <dd class="col-sm-9">@(report.ManufactureYear?.ToString() ?? "—")</dd>
+                <dt class="col-sm-3">VIN</dt>
+                <dd class="col-sm-9">@(report.Vin ?? "—")</dd>
+                <dt class="col-sm-3">Тип</dt>
+                <dd class="col-sm-9">@(report.VehicleType ?? "—")</dd>
+                <dt class="col-sm-3">Топливо</dt>
+                <dd class="col-sm-9">@report.FuelType</dd>
+                <dt class="col-sm-3">Норма расхода, л/100 км</dt>
+                <dd class="col-sm-9">@FormatDecimal(report.FuelRateLPer100km)</dd>
+                <dt class="col-sm-3">Объём бака, л</dt>
+                <dd class="col-sm-9">@FormatDecimal(report.TankCapacityL)</dd>
+                <dt class="col-sm-3">Статус</dt>
+                <dd class="col-sm-9">@(report.IsActive ? "активен" : "неактивен")</dd>
+                <dt class="col-sm-3">Рейсов всего</dt>
+                <dd class="col-sm-9">@report.TripsCount</dd>
+                <dt class="col-sm-3">Общий пробег, км</dt>
+                <dd class="col-sm-9">@report.TotalMileageKm.ToString("0.#")</dd>
+                <dt class="col-sm-3">Израсходовано топлива, л</dt>
+                <dd class="col-sm-9">@report.TotalFuelConsumedL.ToString("0.##")</dd>
+                <dt class="col-sm-3">Средний расход, л/100 км</dt>
+                <dd class="col-sm-9">@FormatDecimal(report.AvgConsumptionLPer100Km)</dd>
+                <dt class="col-sm-3">Первый выезд</dt>
+                <dd class="col-sm-9">@FormatDate(report.FirstUsedOn)</dd>
+                <dt class="col-sm-3">Последний выезд</dt>
+                <dd class="col-sm-9">@FormatDate(report.LastUsedOn)</dd>
+                <dt class="col-sm-3">Даты задействования</dt>
+                <dd class="col-sm-9">
+                    @if (report.UsageDates.Count > 0)
+                    {
+                        @string.Join(", ", report.UsageDates.Select(d => d.ToString("dd.MM.yyyy")))
+                    }
+                    else
+                    {
+                        <span class="text-muted">нет</span>
+                    }
+                </dd>
+            </dl>
+        </div>
+    </div>
+
+    <a class="btn btn-secondary" href="Vehicles">К списку автомобилей</a>
+    <a class="btn btn-outline-primary" href="VehicleMileage?vehicleId=@Id">Рассчитать пробег за период</a>
+}
+
+@code {
+    [Parameter]
+    public long Id { get; set; }
+
+    private Lab4Blazor.DataAccess.Model.VehicleReport? report;
+    private bool loading = true;
+    private string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            report = await Query.GetVehicleReportAsync(Id);
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private static string FormatDate(DateOnly? date) => date?.ToString("dd.MM.yyyy") ?? "—";
+    private static string FormatDecimal(decimal? value) => value?.ToString("0.##") ?? "—";
+}

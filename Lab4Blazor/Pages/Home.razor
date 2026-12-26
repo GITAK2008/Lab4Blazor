@@ -1,0 +1,63 @@
+﻿@page "/"
+
+<PageTitle>Задание</PageTitle>
+
+<h1>Вариант 1 — Транспортные услуги</h1>
+
+<p>
+    Разработать информационную систему «Транспортные услуги».
+    На транспортном предприятии ведется учет клиентов, транспортных средств, водителей и путевых листов.
+</p>
+
+<h4>Сервисы</h4>
+<div class="row g-3">
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-body">
+                <h5 class="card-title">Путевые листы</h5>
+                <p class="card-text">Сформировать путевой лист на заданный автомобиль и водителя, закрыть путевой лист, посмотреть листы на заданную дату.</p>
+                <a class="btn btn-primary btn-sm" href="CreateTripSheet">Сформировать путевой лист</a>
+                <a class="btn btn-outline-primary btn-sm" href="TripSheets">Список путевых листов</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-body">
+                <h5 class="card-title">Водители</h5>
+                <p class="card-text">Общий список водителей с персональными данными, карточка водителя, табель рабочего времени.</p>
+                <a class="btn btn-primary btn-sm" href="Drivers">Список водителей</a>
+                <a class="btn btn-outline-primary btn-sm" href="Timesheets">Табель рабочего времени</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-body">
+                <h5 class="card-title">Автомобили</h5>
+                <p class="card-text">Общий список автомобилей с датами задействования, справка по автомобилю, пробег автомобиля за период.</p>
+                <a class="btn btn-primary btn-sm" href="Vehicles">Список автомобилей</a>
+                <a class="btn btn-outline-primary btn-sm" href="VehicleMileage">Пробег автомобиля</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-body">
+                <h5 class="card-title">Расчёты</h5>
+                <p class="card-text">Расход горючего по каждому автомобилю за период, общий расход горючего и общий пробег.</p>
+                <a class="btn btn-primary btn-sm" href="FuelConsumption">Расход горючего</a>
+                <a class="btn btn-outline-primary btn-sm" href="FleetSummary">Сводка по автопарку</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-body">
+                <h5 class="card-title">Клиенты</h5>
+                <p class="card-text">Учёт клиентов транспортного предприятия.</p>
+                <a class="btn btn-primary btn-sm" href="Clients">Список клиентов</a>
+            </div>
+        </div>
+    </div>
+</div>

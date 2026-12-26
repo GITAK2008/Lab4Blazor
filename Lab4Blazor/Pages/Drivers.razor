@@ -1,0 +1,118 @@
+@page "/Drivers"
+
+@inject Query Query
+@inject Mutation Mutation
+
+<PageTitle>Водители</PageTitle>
+
+<h1>Список водителей</h1>
+
+<div class="mb-3">
+    <a class="btn btn-primary" href="CreateDriver">Добавить водителя</a>
+</div>
+
+@if (error != null)
+{
+    <div class="alert alert-danger">@error</div>
+}
+
+@if (loading)
+{
+    <p><em>Загрузка...</em></p>
+}
+else if (drivers.Count == 0)
+{
+    <p>Список водителей пуст.</p>
+}
+else
+{
+    <table class="table table-hover table-bordered table-striped align-middle">
+        <thead>
+            <tr>
+                <th>Id</th>
+                <th>ФИО</th>
+                <th>Дата рождения</th>
+                <th>Телефон</th>
+                <th>E-mail</th>
+                <th>Удостоверение</th>
+                <th>Категория</th>
+                <th>Действительно до</th>
+                <th>Принят</th>
+                <th>Статус</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var driver in drivers)
+            {
+                <tr>
+                    <td>@driver.Id</td>
+                    <td>@driver.FullName</td>
+                    <td>@FormatDate(driver.DateOfBirth)</td>
+                    <td>@driver.Phone</td>
+                    <td>@driver.Email</td>
+                    <td>@driver.LicenseNumber</td>
+                    <td>@driver.LicenseCategory</td>
+                    <td>@FormatDate(driver.LicenseValidUntil)</td>
+                    <td>@FormatDate(driver.HiredOn)</td>
+                    <td>@(driver.IsActive ? "работает" : "неактивен")</td>
+                    <td class="text-nowrap">
+                        <a class="btn btn-sm btn-outline-primary" href="DriverCard/@driver.Id">Карточка</a>
+                        <a class="btn btn-sm btn-outline-secondary" href="Timesheets?driverId=@driver.Id">Табель</a>
+                        <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteDriver(driver.Id)">Удалить</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<DriverPersonalInfo> drivers = new();
+    private bool loading = true;
+    private string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        loading = true;
+        error = null;
+        try
+        {
+            drivers = await Query.GetAllDriversWithPersonalDataAsync();
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private async Task DeleteDriver(long id)
+    {
+        error = null;
+        try
+        {
+            var deleted = await Mutation.DeleteDriverAsync(id);
+            if (!deleted)
+            {
+                error = "Водитель не найден.";
+                return;
+            }
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+        }
+    }
+
+    private static string FormatDate(DateOnly? date) => date?.ToString("dd.MM.yyyy") ?? "—";
+}
